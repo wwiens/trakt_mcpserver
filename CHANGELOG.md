@@ -5,6 +5,15 @@ From v0.9.1 onward, entries are generated automatically by `python-semantic-rele
 
 <!-- version list -->
 
+## v0.12.1 (2027-01-01)
+
+### Bug Fixes
+
+- **user**: Drop unsupported people from personal lists (#72)
+  ([#72](https://github.com/wwiens/trakt_mcpserver/pull/72),
+  [`d64b3b6`](https://github.com/wwiens/trakt_mcpserver/commit/d64b3b609cc3b68109796bf32ffc3b165e976cfa))
+
+
 ## v0.12.0 (2027-01-01)
 
 ### Features
