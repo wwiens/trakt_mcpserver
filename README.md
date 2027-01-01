@@ -543,9 +543,9 @@ update_user_list(list_id="weekend-picks", name="Weekend movies", sort_by="title"
 add_user_list_items(list_id="weekend-picks", item_type="movies",
                     items=[{"trakt_id": "314", "notes": "Must watch!"}])
 
-# Remove list items (movies, shows, seasons, episodes, or people)
-remove_user_list_items(list_id="weekend-picks", item_type="people",
-                       items=[{"imdb_id": "nm0000206"}])
+# Remove list items (movies, shows, seasons, or episodes)
+remove_user_list_items(list_id="weekend-picks", item_type="movies",
+                       items=[{"trakt_id": "314"}])
 
 # Permanently delete a list and all its items
 delete_user_list(list_id="weekend-picks")

@@ -3,14 +3,17 @@
 from typing import Final
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import ValidationError
 
+from client.user.lists import UserListsClient
 from config.mcp.tools.user import USER_TOOLS
+from models.sync.watchlist import SyncWatchlistSummary
 from models.types.pagination import PaginatedResponse, PaginationMetadata
-from models.user.lists import UserList, UserListIds, UserListItem, UserListItemsSummary
+from models.user.lists import UserList, UserListIds, UserListItem
 from server.user.lists import (
     UserListItemIdentifier,
     UserListRequestItem,
@@ -109,12 +112,10 @@ async def test_delete_list() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "item_type", ["movies", "shows", "seasons", "episodes", "people"]
-)
+@pytest.mark.parametrize("item_type", ["movies", "shows", "seasons", "episodes"])
 @pytest.mark.parametrize("remove", [False, True])
 async def test_list_item_payload_and_summary(item_type: str, remove: bool) -> None:
-    summary = UserListItemsSummary.model_validate(
+    summary = SyncWatchlistSummary.model_validate(
         {
             "added": {item_type: 1},
             "existing": {item_type: 2},
@@ -122,7 +123,7 @@ async def test_list_item_payload_and_summary(item_type: str, remove: bool) -> No
             "not_found": {item_type: [{"ids": {"trakt": 99}}]},
         }
     )
-    imdb_id = "nm0000206" if item_type == "people" else "tt0133093"
+    imdb_id = "tt0133093"
     with patch("server.user.lists.UserListsClient") as factory:
         client = factory.return_value
         client.add_user_list_items = AsyncMock(return_value=summary)
@@ -173,7 +174,7 @@ def test_list_item_errors_name_the_list() -> None:
 async def test_identifiers(field: str, value: str, expected: dict[str, object]) -> None:
     with patch("server.user.lists.UserListsClient") as factory:
         client = factory.return_value
-        client.add_user_list_items = AsyncMock(return_value=UserListItemsSummary())
+        client.add_user_list_items = AsyncMock(return_value=SyncWatchlistSummary())
         await add_user_list_items(
             "weekend",
             "movies",
@@ -189,7 +190,7 @@ async def test_identifiers(field: str, value: str, expected: dict[str, object]) 
 async def test_title_and_year_identification() -> None:
     with patch("server.user.lists.UserListsClient") as factory:
         client = factory.return_value
-        client.remove_user_list_items = AsyncMock(return_value=UserListItemsSummary())
+        client.remove_user_list_items = AsyncMock(return_value=SyncWatchlistSummary())
         await remove_user_list_items(
             "weekend",
             "movies",
@@ -279,7 +280,7 @@ async def test_registration_and_parameter_descriptions() -> None:
             {
                 "list_id": "weekend",
                 "item_type": "people",
-                "items": [{"title": "Keanu Reeves", "year": 1964}],
+                "items": [{"trakt_id": "1"}],
             },
         ),
         (
@@ -386,6 +387,7 @@ async def test_fetch_personal_list_items_empty() -> None:
         {"list_id": ""},
         {"list_id": "   "},
         {"list_id": "weekend", "item_type": "movie"},
+        {"list_id": "weekend", "item_type": "people"},
         {"list_id": "weekend", "limit": -1},
         {"list_id": "weekend", "limit": 101},
         {"list_id": "weekend", "page": 0},
@@ -401,3 +403,49 @@ async def test_fetch_personal_list_items_invalid_arguments(
         with pytest.raises(ToolError):
             await mcp.call_tool("fetch_user_list_items", arguments)
         factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("update_user_list", {"name": "Updated"}),
+        ("delete_user_list", {}),
+        ("fetch_user_list_items", {}),
+        ("fetch_user_list_items", {"page": 1}),
+        (
+            "add_user_list_items",
+            {"item_type": "movies", "items": [{"trakt_id": "314"}]},
+        ),
+        (
+            "remove_user_list_items",
+            {"item_type": "movies", "items": [{"trakt_id": "314"}]},
+        ),
+    ],
+)
+async def test_http_not_found_names_the_list(
+    tool: str, arguments: dict[str, object]
+) -> None:
+    """Report the missing list, not the ``/users/me`` prefix of its URL."""
+    mcp = FastMCP("test")
+    register_user_list_tools(mcp)
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(
+        base_url=UserListsClient.BASE_URL, transport=httpx.MockTransport(handle)
+    ) as http:
+        with (
+            patch("client.pool.get_or_create_shared_http", return_value=http),
+            patch.object(
+                UserListsClient, "ensure_authenticated", AsyncMock(return_value=True)
+            ),
+        ):
+            result = await mcp.call_tool(
+                tool, {"list_id": " missing-list ", **arguments}
+            )
+    assert "The requested list 'missing-list' was not found" in str(result)
+    assert len(requests) == 1

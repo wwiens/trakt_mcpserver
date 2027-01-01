@@ -1,10 +1,9 @@
 """MCP tools for managing the authenticated user's personal lists."""
 
-import re
 from typing import Annotated, ClassVar
 
 from mcp.server.fastmcp import FastMCP
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints
 
 from client.pool import get_client
 from client.user.lists import UserListsClient
@@ -26,6 +25,7 @@ from config.mcp.descriptions import (
     USER_LIST_SORT_HOW_DESCRIPTION,
 )
 from models.formatters.user_lists import UserListFormatters
+from models.sync.watchlist import TraktSyncWatchlistRequest
 from models.user.lists import (
     LIST_COLLECTION_ITEM_TYPES,
     CreateUserList,
@@ -35,7 +35,6 @@ from models.user.lists import (
     ListSortHow,
     UpdateUserList,
     UserListCollection,
-    UserListItemsRequest,
 )
 from server.base import (
     CollectionItemIdentifier,
@@ -45,6 +44,7 @@ from server.base import (
     unwrap_or_raise,
 )
 from utils.api.errors import handle_api_errors_func
+from utils.api.request_context import set_tool_context
 
 ListId = Annotated[str | int, Field(description=USER_LIST_ID_DESCRIPTION)]
 ListName = Annotated[ListNameText, Field(description=USER_LIST_NAME_DESCRIPTION)]
@@ -70,20 +70,9 @@ ItemType = Annotated[
 
 
 class UserListItemIdentifier(CollectionItemIdentifier):
-    """Identify a list item to remove; people take IMDB ``nm`` IDs."""
+    """Identify a list item to remove."""
 
     _identifier_error_prefix: ClassVar[str] = "List item"
-
-    @field_validator("imdb_id", mode="after")
-    @classmethod
-    def _validate_imdb_id_format(cls, v: str | None) -> str | None:
-        """Accept title IDs (tt) and person IDs (nm)."""
-        if v is not None and not re.match(r"^(tt|nm)\d+$", v):
-            raise ValueError(
-                "imdb_id must be 'tt' or 'nm' followed by digits"
-                + f" (e.g., 'tt0468569', 'nm0000206'), got: '{v}'"
-            )
-        return v
 
 
 class UserListRequestItem(UserListItemIdentifier, CollectionRequestItem):
@@ -115,8 +104,8 @@ def _result_or_raise[T](result: T | str, operation: str, list_id: str = "me") ->
 def _items_request(
     item_type: UserListCollection,
     items: list[UserListRequestItem] | list[UserListItemIdentifier],
-) -> UserListItemsRequest:
-    return UserListItemsRequest.model_validate(
+) -> TraktSyncWatchlistRequest:
+    return TraktSyncWatchlistRequest.model_validate(
         {item_type: [item.build_item_payload() for item in items]}
     )
 
@@ -148,6 +137,7 @@ async def fetch_user_list_items(
     With page specified, returns that page and navigation metadata.
     """
     identifier = _list_id(list_id)
+    set_tool_context("list", identifier)
     params = UserListItemsParams(item_type=item_type, limit=limit, page=page)
     result = await get_client(UserListsClient).get_user_list_items(
         identifier,
@@ -208,6 +198,7 @@ async def update_user_list(
     Supply at least one field; omitted fields stay unchanged. Requires OAuth.
     """
     identifier = _list_id(list_id)
+    set_tool_context("list", identifier)
     request = UpdateUserList(
         name=name,
         description=description,
@@ -229,6 +220,7 @@ async def delete_user_list(list_id: ListId) -> str:
     Requires OAuth.
     """
     identifier = _list_id(list_id)
+    set_tool_context("list", identifier)
     result = await get_client(UserListsClient).delete_user_list(identifier)
     _result_or_raise(result, "delete_user_list", identifier)
     return f"Deleted personal list: {identifier}."
@@ -243,11 +235,12 @@ async def add_user_list_items(
         Field(description=USER_LIST_ITEMS_DESCRIPTION, min_length=1),
     ],
 ) -> str:
-    """Add movies, shows, seasons, episodes or people to your personal list.
+    """Add movies, shows, seasons or episodes to your personal list.
 
     Supports optional VIP notes. Requires OAuth.
     """
     identifier = _list_id(list_id)
+    set_tool_context("list", identifier)
     request = _items_request(item_type, items)
     result = await get_client(UserListsClient).add_user_list_items(identifier, request)
     summary = _result_or_raise(result, "add_user_list_items", identifier)
@@ -263,11 +256,12 @@ async def remove_user_list_items(
         Field(description=USER_LIST_REMOVE_ITEMS_DESCRIPTION, min_length=1),
     ],
 ) -> str:
-    """Remove movies, shows, seasons, episodes or people from your personal list.
+    """Remove movies, shows, seasons or episodes from your personal list.
 
     Requires OAuth.
     """
     identifier = _list_id(list_id)
+    set_tool_context("list", identifier)
     request = _items_request(item_type, items)
     result = await get_client(UserListsClient).remove_user_list_items(
         identifier, request
