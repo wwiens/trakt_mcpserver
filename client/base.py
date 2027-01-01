@@ -7,6 +7,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Protocol, TypeGuard, cast, overload
 
 import httpx
+from pydantic import ValidationError
 
 from config.api import DEFAULT_LIMIT, DEFAULT_MAX_PAGES, effective_limit
 from models.types.pagination import PaginatedResponse, PaginationMetadata
@@ -18,6 +19,7 @@ from utils.api.request_context import (
     get_current_context,
     set_current_context,
 )
+from utils.api.validation_errors import ResponseFormatError
 from utils.version import PACKAGE_NAME, package_version
 
 if TYPE_CHECKING:
@@ -29,6 +31,14 @@ class PydanticModel(Protocol):
 
     @classmethod
     def model_validate(cls, obj: Any) -> Any: ...
+
+
+def parse_response(response_type: type[PydanticModel], data: Any) -> Any:
+    """Parse response data, marking a mismatch as Trakt's fault, not the caller's."""
+    try:
+        return response_type.model_validate(data)
+    except ValidationError as e:
+        raise ResponseFormatError from e
 
 
 def _is_dict_response(result: Any) -> TypeGuard[dict[str, Any]]:
@@ -389,7 +399,7 @@ class BaseClient:
             raise ValueError(msg)
 
         if _is_pydantic_model(response_type):
-            return response_type.model_validate(result)
+            return parse_response(response_type, result)
 
         if not _is_dict_response(result):
             msg = (
@@ -412,7 +422,7 @@ class BaseClient:
         """Make a typed GET request that returns a list."""
         result = await self._make_list_request(endpoint, params=params)
         if _is_pydantic_model(response_type):
-            return [response_type.model_validate(item) for item in result]
+            return [parse_response(response_type, item) for item in result]
         # TypedDict response_types: raw dicts already match the declared shape.
         return cast("list[T]", result)
 
@@ -464,7 +474,7 @@ class BaseClient:
             # response_types the raw dicts already match the declared shape.
             typed_data: list[T]
             if _is_pydantic_model(response_type):
-                typed_data = [response_type.model_validate(item) for item in result]
+                typed_data = [parse_response(response_type, item) for item in result]
             else:
                 typed_data = cast("list[T]", result)
 
@@ -645,6 +655,6 @@ class BaseClient:
             return result
 
         if _is_pydantic_model(response_type):
-            return response_type.model_validate(result)
+            return parse_response(response_type, result)
 
         return result

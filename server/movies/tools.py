@@ -679,9 +679,7 @@ def register_movie_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
     async def fetch_movie_ratings_tool(
         movie_id: Annotated[str, Field(min_length=1, description=MOVIE_ID_DESCRIPTION)],
     ) -> str:
-        # Validate parameters with Pydantic
-        params = MovieIdParam(movie_id=movie_id)
-        return await fetch_movie_ratings(params.movie_id)
+        return await fetch_movie_ratings(movie_id)
 
     @mcp.tool(
         name="fetch_movie_summary",
@@ -698,9 +696,7 @@ def register_movie_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
         movie_id: Annotated[str, Field(min_length=1, description=MOVIE_ID_DESCRIPTION)],
         extended: Annotated[bool, Field(description=EXTENDED_DESCRIPTION)] = True,
     ) -> str:
-        # Validate parameters with Pydantic
-        params = MovieSummaryParams(movie_id=movie_id, extended=extended)
-        return await fetch_movie_summary(params.movie_id, params.extended)
+        return await fetch_movie_summary(movie_id, extended)
 
     @mcp.tool(
         name="fetch_movie_videos",
@@ -720,9 +716,7 @@ def register_movie_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
         ] = True,
     ) -> str:
         """MCP tool wrapper for fetch_movie_videos."""
-        # Validate parameters with Pydantic
-        params = MovieVideoParams(movie_id=movie_id, embed_markdown=embed_markdown)
-        return await fetch_movie_videos(params.movie_id, params.embed_markdown)
+        return await fetch_movie_videos(movie_id, embed_markdown)
 
     @mcp.tool(
         name="fetch_related_movies",

@@ -245,6 +245,9 @@ class TestToolAnnotationsAndTags:
             "remove_user_watchlist",
             "remove_from_history",
             "remove_playback_item",
+            "update_user_list",
+            "delete_user_list",
+            "remove_user_list_items",
         }
         additive_writes = {
             "checkin_to_show",
@@ -255,6 +258,8 @@ class TestToolAnnotationsAndTags:
             "hide_show_recommendation",
             "unhide_movie_recommendation",
             "unhide_show_recommendation",
+            "create_user_list",
+            "add_user_list_items",
         }
 
         write_tools = {
@@ -313,6 +318,11 @@ class TestToolAnnotationsAndTags:
             "unhide_movie_recommendation",
             "unhide_show_recommendation",
             "remove_playback_item",
+            "create_user_list",
+            "update_user_list",
+            "delete_user_list",
+            "add_user_list_items",
+            "remove_user_list_items",
         }
         # User-scoped reads
         expected_reads = {
@@ -325,6 +335,8 @@ class TestToolAnnotationsAndTags:
             "fetch_playback_progress",
             "fetch_movie_recommendations",
             "fetch_show_recommendations",
+            "fetch_user_lists",
+            "fetch_user_list_items",
         }
         missing = (expected_writes | expected_reads) - auth_required
         assert not missing, f"Tools missing auth_required tag: {missing}"

@@ -14,8 +14,10 @@ from typing import (
 )
 
 import httpx
+from pydantic import ValidationError
 
 from utils.api.hosts import is_auth_host_url
+from utils.api.validation_errors import format_input_errors, input_error_details
 
 from .request_context import RequestContext
 
@@ -252,7 +254,8 @@ async def _execute_with_error_handling[R](
             instead of re-raising. AuthenticationRequiredError gets special
             formatting via format_auth_required_message; all other MCPErrors
             become ``# Error\\n\\n{message}`` so FastMCP returns them as normal
-            text instead of wrapping in ToolError.
+            text instead of wrapping in ToolError. A ValidationError is invalid
+            tool input and becomes the same kind of text.
 
     Returns:
         The awaited result of type R on success. When convert_errors_to_text is
@@ -324,6 +327,11 @@ async def _execute_with_error_handling[R](
             f"Invalid response format from API: {e!s}",
             data=error_data,
         ) from e
+    except ValidationError as e:
+        # Only the tool boundary words this for the user; clients pass it up.
+        if convert_errors_to_text:
+            return f"# Error\n\n{format_input_errors(input_error_details(e))}"
+        raise
     except (ValueError, TypeError, KeyError, AttributeError):
         raise
     except Exception as e:

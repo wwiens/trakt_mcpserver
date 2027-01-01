@@ -4,6 +4,8 @@ from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Any, Final, TypeGuard
 
+from pydantic import ValidationError
+
 from config.auth import AUTH_VERIFICATION_URL
 from utils.api.error_types import (
     AuthenticationRequiredError,
@@ -13,6 +15,7 @@ from utils.api.error_types import (
 from utils.api.errors import InternalError, InvalidParamsError, MCPError
 from utils.api.request_context import add_context_to_error_data
 from utils.api.structured_logging import get_structured_logger
+from utils.api.validation_errors import format_input_errors, input_error_details
 
 logger = get_structured_logger("trakt_mcp.server.tools")
 
@@ -311,8 +314,9 @@ class ToolErrors:
 
         This decorator ensures that:
         1. MCP errors are propagated unchanged
-        2. Unexpected errors are converted to structured MCP errors
-        3. Operation context is preserved for debugging
+        2. Invalid tool input is reported as invalid parameters
+        3. Unexpected errors are converted to structured MCP errors
+        4. Operation context is preserved for debugging
 
         Args:
             operation: Description of the operation for error messages
@@ -335,6 +339,13 @@ class ToolErrors:
                         return format_auth_required_message(extract_auth_action(e))
                     # Let other MCP errors propagate unchanged
                     raise
+                except ValidationError as e:
+                    details = input_error_details(e)
+                    raise cls.handle_validation_error(
+                        format_input_errors(details),
+                        validation_errors=details,
+                        operation=operation,
+                    ) from e
                 except Exception as e:
                     # Convert unexpected errors to MCP errors
                     raise cls.handle_unexpected_error(
@@ -403,3 +414,26 @@ class ToolErrors:
                 k: sanitize_value(v, k) for k, v in params.items() if v is not None
             },
         )
+
+
+def unwrap_or_raise[T](
+    result: T | str,
+    *,
+    resource_type: str,
+    resource_id: str,
+    operation: str,
+) -> T:
+    """Return ``result`` as ``T``, or raise a structured error if it is a string.
+
+    Trakt API clients still surface some failures as error strings instead of
+    raising. This helper folds the recurring guard-and-raise shape into a
+    single call, preserving pyright narrowing on the success path.
+    """
+    if isinstance(result, str):
+        raise ToolErrors.handle_api_string_error(
+            resource_type=resource_type,
+            resource_id=resource_id,
+            error_message=result,
+            operation=operation,
+        )
+    return result
