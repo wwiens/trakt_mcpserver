@@ -31,7 +31,7 @@ class PydanticModel(Protocol):
     def model_validate(cls, obj: Any) -> Any: ...
 
 
-def _parse_response(response_type: type[PydanticModel], data: Any) -> Any:
+def parse_response(response_type: type[PydanticModel], data: Any) -> Any:
     """Parse response data, marking a mismatch as Trakt's fault, not the caller's."""
     try:
         return response_type.model_validate(data)
@@ -386,7 +386,7 @@ class BaseClient:
             raise ValueError(msg)
 
         if _is_pydantic_model(response_type):
-            return _parse_response(response_type, result)
+            return parse_response(response_type, result)
 
         if not _is_dict_response(result):
             msg = (
@@ -409,7 +409,7 @@ class BaseClient:
         """Make a typed GET request that returns a list."""
         result = await self._make_list_request(endpoint, params=params)
         if _is_pydantic_model(response_type):
-            return [_parse_response(response_type, item) for item in result]
+            return [parse_response(response_type, item) for item in result]
         # TypedDict response_types: raw dicts already match the declared shape.
         return cast("list[T]", result)
 
@@ -461,7 +461,7 @@ class BaseClient:
             # response_types the raw dicts already match the declared shape.
             typed_data: list[T]
             if _is_pydantic_model(response_type):
-                typed_data = [_parse_response(response_type, item) for item in result]
+                typed_data = [parse_response(response_type, item) for item in result]
             else:
                 typed_data = cast("list[T]", result)
 
@@ -642,6 +642,6 @@ class BaseClient:
             return result
 
         if _is_pydantic_model(response_type):
-            return _parse_response(response_type, result)
+            return parse_response(response_type, result)
 
         return result

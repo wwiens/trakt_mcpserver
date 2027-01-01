@@ -62,14 +62,16 @@ def _message_without_input(error: ErrorDetails) -> str:
     """Return an error's message with any supplied value left out.
 
     Validators in this project append the value as ``", got: <value>"``. Any
-    message that still repeats the input is replaced altogether.
+    field message that still repeats the input is replaced altogether. Rules
+    spanning several fields are exempt: their input is every field at once, so
+    a value like ``0`` would match the rule's own wording by coincidence.
     """
     message = error["msg"]
     if error["type"] not in _CUSTOM_MESSAGE_TYPES:
         return message
 
     message = _CUSTOM_MESSAGE_PREFIX.sub("", message).partition(", got")[0]
-    if any(
+    if not _is_mapping(error["input"]) and any(
         re.search(rf"(?<!\w){re.escape(text)}(?!\w)", message)
         for text in _input_texts(error["input"])
     ):

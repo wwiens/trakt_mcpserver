@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from models.sync.history import HistoryQueryParams
 from models.types.ids import TraktIds
-from server.base import IdentifierValidatorMixin
+from server.base import IdentifierValidatorMixin, LimitOnly
 from utils.api.validation_errors import format_input_errors, input_error_details
 
 
@@ -38,6 +38,13 @@ def test_names_nested_field_and_keeps_pydantic_message() -> None:
 def test_model_level_error_has_no_field_prefix() -> None:
     assert _message(HistoryQueryParams, {"item_id": "hunter2"}) == (
         "Invalid parameters: history_type is required when specifying item_id"
+    )
+
+
+def test_model_level_message_survives_matching_input_value() -> None:
+    assert _message(LimitOnly, {"limit": 0, "page": 2}) == (
+        "Invalid parameters: limit must be > 0 when page is specified; "
+        "limit=0 (fetch all) requires auto-pagination"
     )
 
 

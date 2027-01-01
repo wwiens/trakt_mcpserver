@@ -93,16 +93,6 @@ async def test_update_preserves_false_and_empty_string() -> None:
 
 
 @pytest.mark.asyncio
-async def test_empty_update_rejected_before_request() -> None:
-    with (
-        patch("server.user.lists.UserListsClient") as factory,
-        pytest.raises(ValidationError),
-    ):
-        await update_user_list("weekend")
-    factory.assert_not_called()
-
-
-@pytest.mark.asyncio
 async def test_delete_list() -> None:
     with patch("server.user.lists.UserListsClient") as factory:
         client = factory.return_value
@@ -267,10 +257,7 @@ async def test_registration_and_parameter_descriptions() -> None:
         ("create_user_list", {"name": "Test", "privacy": "unknown"}),
         ("create_user_list", {"name": "Test", "sort_by": "unknown"}),
         ("update_user_list", {"list_id": "weekend", "sort_how": "down"}),
-        ("update_user_list", {"list_id": "weekend"}),
         ("update_user_list", {"list_id": "weekend", "name": "   "}),
-        ("delete_user_list", {"list_id": ""}),
-        ("delete_user_list", {"list_id": "   "}),
         (
             "add_user_list_items",
             {"list_id": "weekend", "item_type": "person", "items": [{"trakt_id": "1"}]},
@@ -384,14 +371,8 @@ async def test_fetch_personal_list_items_empty() -> None:
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"list_id": ""},
-        {"list_id": "   "},
         {"list_id": "weekend", "item_type": "movie"},
         {"list_id": "weekend", "item_type": "people"},
-        {"list_id": "weekend", "limit": -1},
-        {"list_id": "weekend", "limit": 101},
-        {"list_id": "weekend", "page": 0},
-        {"list_id": "weekend", "limit": 0, "page": 1},
     ],
 )
 async def test_fetch_personal_list_items_invalid_arguments(
@@ -403,6 +384,65 @@ async def test_fetch_personal_list_items_invalid_arguments(
         with pytest.raises(ToolError):
             await mcp.call_tool("fetch_user_list_items", arguments)
         factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tool", "arguments", "problem"),
+    [
+        ("update_user_list", {}, "Provide at least one field to update"),
+        (
+            "delete_user_list",
+            {"list_id": ""},
+            "list_id: String should have at least 1 character",
+        ),
+        (
+            "delete_user_list",
+            {"list_id": "   "},
+            "list_id: String should have at least 1 character",
+        ),
+        (
+            "fetch_user_list_items",
+            {"list_id": ""},
+            "list_id: String should have at least 1 character",
+        ),
+        (
+            "fetch_user_list_items",
+            {"list_id": "   "},
+            "list_id: String should have at least 1 character",
+        ),
+        (
+            "fetch_user_list_items",
+            {"limit": -1},
+            "limit: Input should be greater than or equal to 0",
+        ),
+        (
+            "fetch_user_list_items",
+            {"limit": 101},
+            "limit: Input should be less than or equal to 100",
+        ),
+        (
+            "fetch_user_list_items",
+            {"page": 0},
+            "page: Input should be greater than or equal to 1",
+        ),
+        (
+            "fetch_user_list_items",
+            {"limit": 0, "page": 1},
+            "limit must be > 0 when page is specified; limit=0 (fetch all) "
+            + "requires auto-pagination",
+        ),
+    ],
+)
+async def test_invalid_arguments_explain_the_problem(
+    tool: str, arguments: dict[str, object], problem: str
+) -> None:
+    mcp = FastMCP("test")
+    register_user_list_tools(mcp)
+    with patch("server.user.lists.UserListsClient") as factory:
+        result = await mcp.call_tool(tool, {"list_id": "weekend", **arguments})
+        factory.assert_not_called()
+    assert f"Invalid parameters: {problem}" in str(result)
 
 
 @pytest.mark.asyncio
