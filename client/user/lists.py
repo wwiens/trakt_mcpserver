@@ -1,6 +1,7 @@
 """Authenticated personal-list API operations."""
 
 from client.auth import AuthClient
+from client.base import parse_response
 from client.endpoints import build_endpoint
 from config.api import DEFAULT_LIMIT
 from models.sync.watchlist import SyncWatchlistSummary, TraktSyncWatchlistRequest
@@ -71,7 +72,7 @@ class UserListsClient(AuthClient):
             build_endpoint("user_list", id="me", list_id=list_id),
             data=request.model_dump(mode="json", exclude_none=True),
         )
-        return UserList.model_validate(result)
+        return parse_response(UserList, result)
 
     @handle_api_errors
     async def delete_user_list(self, list_id: str) -> None:

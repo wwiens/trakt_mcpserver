@@ -664,9 +664,7 @@ def register_show_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
     async def fetch_show_ratings_tool(
         show_id: Annotated[str, Field(min_length=1, description=SHOW_ID_DESCRIPTION)],
     ) -> str:
-        # Validate parameters with Pydantic
-        params = ShowIdParam(show_id=show_id)
-        return await fetch_show_ratings(params.show_id)
+        return await fetch_show_ratings(show_id)
 
     @mcp.tool(
         name="fetch_show_summary",
@@ -682,9 +680,7 @@ def register_show_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
         show_id: Annotated[str, Field(min_length=1, description=SHOW_ID_DESCRIPTION)],
         extended: Annotated[bool, Field(description=EXTENDED_DESCRIPTION)] = True,
     ) -> str:
-        # Validate parameters with Pydantic
-        params = ShowSummaryParams(show_id=show_id, extended=extended)
-        return await fetch_show_summary(params.show_id, params.extended)
+        return await fetch_show_summary(show_id, extended)
 
     @mcp.tool(
         name="fetch_show_videos",
@@ -702,9 +698,7 @@ def register_show_tools(mcp: FastMCP) -> tuple[ToolHandler, ...]:
         ] = True,
     ) -> str:
         """MCP tool wrapper for fetch_show_videos."""
-        # Validate parameters with Pydantic
-        params = ShowVideoParams(show_id=show_id, embed_markdown=embed_markdown)
-        return await fetch_show_videos(params.show_id, params.embed_markdown)
+        return await fetch_show_videos(show_id, embed_markdown)
 
     @mcp.tool(
         name="fetch_related_shows",

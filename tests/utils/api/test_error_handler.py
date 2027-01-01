@@ -352,6 +352,7 @@ class TestStatusCodeMapping:
             (403, TraktAPIErrorHandler.handle_forbidden),
             (404, TraktAPIErrorHandler.handle_not_found),
             (409, TraktAPIErrorHandler.handle_conflict),
+            (420, TraktAPIErrorHandler.handle_account_limit),
             (422, TraktAPIErrorHandler.handle_validation_error),
             (429, TraktAPIErrorHandler.handle_rate_limit),
             (500, TraktAPIErrorHandler.handle_server_error),

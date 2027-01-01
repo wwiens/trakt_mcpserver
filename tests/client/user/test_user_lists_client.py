@@ -24,6 +24,7 @@ from utils.api.error_types import (
     TraktResourceNotFoundError,
 )
 from utils.api.errors import MCPError
+from utils.api.validation_errors import ResponseFormatError
 
 LIST_DATA: Final[dict[str, object]] = {
     "name": "Weekend",
@@ -317,3 +318,15 @@ async def test_read_list_items_pagination(
     else:
         assert isinstance(result, list)
         assert len(result) == count
+
+
+@pytest.mark.asyncio
+async def test_malformed_update_response_is_not_an_input_error() -> None:
+    """Blame Trakt's reply, not the caller, when an updated list cannot be parsed."""
+    client = UserListsClient()
+    with (
+        patch.object(client, "ensure_authenticated", AsyncMock(return_value=True)),
+        patch.object(client, "_make_request", AsyncMock(return_value=[LIST_DATA])),
+        pytest.raises(ResponseFormatError),
+    ):
+        await client.update_user_list("weekend", UpdateUserList(name="Updated"))

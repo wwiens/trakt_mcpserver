@@ -1,7 +1,7 @@
 """Comment tools for the Trakt MCP server."""
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Literal, NoReturn, TypedDict
+from typing import Annotated, Literal, NoReturn
 
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field, PositiveInt, ValidationError
@@ -38,19 +38,11 @@ from server.base import (
 )
 from utils.api.errors import handle_api_errors_func
 from utils.api.request_context import set_tool_context
+from utils.api.validation_errors import format_input_errors, input_error_details
 from utils.validators import StrippedStr
 
 # Comment sort options supported by Trakt API
 CommentSort = Literal["newest", "oldest", "likes", "replies"]
-
-
-class ValidationErrorDetail(TypedDict):
-    """Typed structure for validation error details."""
-
-    field: str
-    message: str
-    type: str
-    input: object | None
 
 
 class SeasonParam(BaseModel):
@@ -124,19 +116,11 @@ def _handle_validation_error(e: ValidationError, context: str) -> NoReturn:
     Raises:
         ToolErrors error: Formatted validation error via mixin
     """
-    validation_errors: list[ValidationErrorDetail] = [
-        ValidationErrorDetail(
-            field=str(error.get("loc", [context])[-1]),
-            message=str(error.get("msg", "Invalid value")),
-            type=str(error.get("type", "validation_error")),
-            input=error.get("input"),
-        )
-        for error in e.errors()
-    ]
+    details = input_error_details(e)
 
     raise ToolErrors.handle_validation_error(
-        f"Invalid parameters for {context}",
-        validation_errors=validation_errors,
+        format_input_errors(details, context),
+        validation_errors=details,
         operation=f"{context.replace(' ', '_')}_validation",
     ) from e
 

@@ -616,10 +616,11 @@ async def test_fetch_user_ratings_page_parameter_validation() -> None:
             result = await fetch_user_ratings(rating_type="movies", page=page_num)
             assert f"Page {page_num} of 100" in result
 
-        # Invalid page numbers should raise validation error
-        from pydantic import ValidationError
-
+        # Invalid page numbers should name the field for the user
         invalid_pages = [0, -1, -10]
         for invalid_page in invalid_pages:
-            with pytest.raises(ValidationError):
-                await fetch_user_ratings(rating_type="movies", page=invalid_page)
+            result = await fetch_user_ratings(rating_type="movies", page=invalid_page)
+            assert result == (
+                "# Error\n\nInvalid parameters: "
+                "page: Input should be greater than or equal to 1"
+            )
