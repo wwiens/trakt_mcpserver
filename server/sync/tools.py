@@ -941,7 +941,7 @@ def register_sync_tools(
         description=(
             "Add new ratings for the authenticated user. Requires OAuth authentication."
         ),
-        annotations=ToolAnnotations(destructive_hint=False),
+        annotations=ToolAnnotations(destructive_hint=True),
         tags={"write", "auth_required"},
     )
     async def add_user_ratings_tool(

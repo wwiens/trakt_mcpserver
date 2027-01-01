@@ -241,6 +241,7 @@ class TestToolAnnotationsAndTags:
         """Writes split into destructive (lose state) vs additive (create/toggle)."""
         destructive_writes = {
             "clear_auth",
+            "add_user_ratings",
             "remove_user_ratings",
             "remove_user_watchlist",
             "remove_from_history",
@@ -251,7 +252,6 @@ class TestToolAnnotationsAndTags:
         }
         additive_writes = {
             "checkin_to_show",
-            "add_user_ratings",
             "add_user_watchlist",
             "add_to_history",
             "hide_movie_recommendation",
