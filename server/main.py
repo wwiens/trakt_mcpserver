@@ -89,8 +89,9 @@ def run() -> None:
     """Console-script entry point (used by `[project.scripts]` and uvx)."""
     # Print to stderr to avoid polluting stdout (required for stdio transport)
     print("Starting Trakt MCP server...", file=sys.stderr)
+    # Without a transport, FastMCP takes it from FASTMCP_TRANSPORT or a .env file.
     # The banner also makes FastMCP look for a newer version on PyPI.
-    mcp.run(show_banner=False)
+    mcp.run(transport="stdio", show_banner=False)
 
 
 if __name__ == "__main__":

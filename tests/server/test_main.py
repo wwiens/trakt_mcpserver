@@ -61,11 +61,11 @@ def test_create_server_logs_resolved_version_when_package_present(
     assert not any("0.0.0+dev" in message for message in messages)
 
 
-def test_run_starts_without_banner(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The banner would make every start look for a newer FastMCP on PyPI."""
+def test_run_uses_stdio_without_banner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Environment settings must not pick the transport, nor the banner call PyPI."""
     run = MagicMock()
     monkeypatch.setattr(main_module.mcp, "run", run)
 
     main_module.run()
 
-    run.assert_called_once_with(show_banner=False)
+    run.assert_called_once_with(transport="stdio", show_banner=False)

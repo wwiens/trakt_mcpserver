@@ -26,10 +26,19 @@ def _decode_list(value: object) -> object:
     return decoded if _is_list(decoded) else value
 
 
+def _normalize_value(value: object, schema: dict[str, Any]) -> object:
+    """Decode a JSON-encoded list or null where the parameter accepts one."""
+    if schema.get("type") == "array":
+        return _decode_list(value)
+    if value == "null" and {"type": "null"} in schema.get("anyOf", []):
+        return None
+    return value
+
+
 def normalize_arguments(
     arguments: dict[str, Any], properties: dict[str, Any]
 ) -> dict[str, Any]:
-    """Drop arguments the tool does not declare and decode JSON-encoded lists.
+    """Drop arguments the tool does not declare and decode JSON-encoded ones.
 
     Args:
         arguments: Arguments as the client sent them
@@ -39,7 +48,7 @@ def normalize_arguments(
         Arguments ready for the tool's own validation
     """
     return {
-        name: _decode_list(value) if properties[name].get("type") == "array" else value
+        name: _normalize_value(value, properties[name])
         for name, value in arguments.items()
         if name in properties
     }
@@ -48,8 +57,8 @@ def normalize_arguments(
 class ArgumentCompatibilityMiddleware(Middleware):
     """Keep accepting calls that the MCP SDK's bundled FastMCP accepted.
 
-    Some clients send list arguments as JSON strings or add arguments a tool
-    does not have. Standalone FastMCP rejects both before the tool runs.
+    Some clients send lists and null as JSON strings, or add arguments a tool
+    does not have. Standalone FastMCP rejects these, or takes "null" as text.
     """
 
     async def on_call_tool(

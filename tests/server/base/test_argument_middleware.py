@@ -79,3 +79,35 @@ async def test_json_looking_text_stays_text() -> None:
         await _call("create_user_list", {"name": "[1, 2]"})
 
     assert trakt.create_user_list.call_args.args[0].name == "[1, 2]"
+
+
+@pytest.mark.asyncio
+async def test_null_string_leaves_an_optional_argument_unset() -> None:
+    """Saving the text "null" would overwrite the list's description."""
+    trakt = MagicMock()
+    trakt.update_user_list = AsyncMock(return_value="stop here")
+    with patch("server.user.lists.get_client", return_value=trakt):
+        await _call(
+            "update_user_list",
+            {"list_id": "1", "description": "null", "privacy": "public"},
+        )
+
+    request = trakt.update_user_list.call_args.args[1]
+    assert request.model_dump(exclude_none=True) == {"privacy": "public"}
+
+
+@pytest.mark.asyncio
+async def test_null_string_is_accepted_for_an_optional_number() -> None:
+    _, text = await _call("fetch_user_list_items", {"list_id": " ", "page": "null"})
+    assert "Invalid parameters: list_id:" in text
+    assert "page" not in text
+
+
+@pytest.mark.asyncio
+async def test_null_string_stays_text_for_a_required_argument() -> None:
+    trakt = MagicMock()
+    trakt.create_user_list = AsyncMock(return_value="stop here")
+    with patch("server.user.lists.get_client", return_value=trakt):
+        await _call("create_user_list", {"name": "null"})
+
+    assert trakt.create_user_list.call_args.args[0].name == "null"
