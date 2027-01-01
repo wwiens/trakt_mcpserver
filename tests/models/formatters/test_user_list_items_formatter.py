@@ -18,11 +18,10 @@ from models.user.lists import UserListItem
             "Breaking Bad - S01E02: Cat's in the Bag...",
             2008,
         ),
-        ("person", {"name": "Keanu Reeves"}, "Keanu Reeves", None),
     ],
 )
 def test_personal_list_item_formatting(
-    item_type: str, content: dict[str, object], title: str, year: int | None
+    item_type: str, content: dict[str, object], title: str, year: int
 ) -> None:
     payload: dict[str, object] = {
         "rank": 4,
@@ -40,7 +39,7 @@ def test_personal_list_item_formatting(
         }
     item = UserListItem.model_validate(payload)
     result = UserListFormatters.format_list_items([item], "weekend")
-    assert f"**{title}{f' ({year})' if year else ''}**" in result
+    assert f"**{title} ({year})**" in result
     for text in (
         "#4",
         f"Type: {item_type}",

@@ -10,14 +10,13 @@ import pytest
 
 from client.user.lists import UserListsClient
 from models.auth import TraktAuthToken
+from models.sync.watchlist import SyncWatchlistSummary, TraktSyncWatchlistRequest
 from models.types.pagination import PaginatedResponse
 from models.user.lists import (
     CreateUserList,
     UpdateUserList,
     UserList,
     UserListItem,
-    UserListItemsRequest,
-    UserListItemsSummary,
     UserListItemType,
 )
 from utils.api.error_types import (
@@ -34,19 +33,19 @@ LIST_DATA: Final[dict[str, object]] = {
     "ids": {"trakt": 42, "slug": "weekend"},
 }
 SUMMARY_DATA: Final[dict[str, object]] = {
-    "added": {"movies": 1, "people": 1},
+    "added": {"movies": 1, "people": 0},
     "existing": {"movies": 1},
     "deleted": {"movies": 1},
     "not_found": {
         "movies": [{"ids": {"trakt": 99}}],
-        "people": [{"ids": {"imdb": "nm0000206"}}],
+        "people": [],
     },
     "list": {"updated_at": "2026-01-01T00:00:00.000Z", "item_count": 2},
 }
 
 
 def _operation(client: UserListsClient, operation: str) -> Awaitable[object]:
-    request = UserListItemsRequest.model_validate(
+    request = TraktSyncWatchlistRequest.model_validate(
         {"movies": [{"ids": {"trakt": 314}, "notes": "Watch soon"}]}
     )
     operations: dict[str, Callable[[], Awaitable[object]]] = {
@@ -119,12 +118,11 @@ async def test_list_http_contract(
         assert json.loads(requests[0].content) == {
             "movies": [{"ids": {"trakt": 314}, "notes": "Watch soon"}]
         }
-        assert isinstance(result, UserListItemsSummary)
+        assert isinstance(result, SyncWatchlistSummary)
         assert result.not_found.movies[0].ids is not None
         assert result.not_found.movies[0].ids.trakt == 99
-        assert result.not_found.people[0].ids.imdb == "nm0000206"
         assert result.added is not None
-        assert result.added.people == 1
+        assert result.added.movies == 1
     elif operation == "fetch":
         assert isinstance(result, list)
         assert result == [UserList.model_validate(LIST_DATA)]
@@ -216,9 +214,7 @@ async def test_fetch_lists_includes_all_pages() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "item_type", [None, "movie", "show", "season", "episode", "person"]
-)
+@pytest.mark.parametrize("item_type", [None, "movie", "show", "season", "episode"])
 async def test_read_list_items_authenticated_http(
     item_type: UserListItemType | None, mock_auth_token: TraktAuthToken
 ) -> None:
@@ -227,10 +223,6 @@ async def test_read_list_items_authenticated_http(
     content_type = item_type or "movie"
     content: dict[str, object] = {"ids": {"trakt": 314}}
     match content_type:
-        case "person":
-            content.update(
-                {"name": "Keanu Reeves", "ids": {"trakt": 314, "imdb": "nm0000206"}}
-            )
         case "season":
             content["number"] = 1
         case "episode":

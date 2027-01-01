@@ -301,19 +301,19 @@ USER_LIST_SORT_BY_DESCRIPTION: Final[str] = (
 USER_LIST_SORT_HOW_DESCRIPTION: Final[str] = "List sort direction: asc or desc."
 USER_LIST_ITEMS_DESCRIPTION: Final[str] = (
     "Items to add. Each item needs trakt_id, slug, imdb_id, tmdb_id, tvdb_id, "
-    "or title and year; people need an identifier (IMDB IDs start with 'nm'). "
+    "or title and year. "
     'Example: [{"trakt_id": "314", "notes": "Watch soon"}]. '
     "Optional notes require VIP (500 characters maximum)."
 )
 USER_LIST_REMOVE_ITEMS_DESCRIPTION: Final[str] = (
     "Items to remove. Each item needs trakt_id, slug, imdb_id, tmdb_id, tvdb_id, "
-    "or title and year; people need an identifier (IMDB IDs start with 'nm'). "
+    "or title and year. "
     'Example: [{"trakt_id": "314"}].'
 )
 USER_LIST_ITEM_TYPE_DESCRIPTION: Final[str] = (
-    "Content type for all supplied items: movies, shows, seasons, episodes, or people."
+    "Content type for all supplied items: movies, shows, seasons, or episodes."
 )
 USER_LIST_READ_ITEM_TYPE_DESCRIPTION: Final[str] = (
-    "Optional item type: movies, shows, seasons, episodes, or people. "
+    "Optional item type: movies, shows, seasons, or episodes. "
     "Omit to read all types, including items of your private lists."
 )

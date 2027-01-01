@@ -30,7 +30,7 @@ def test_list_identifier_encoding(list_id: str | int) -> None:
     )
 
 
-@pytest.mark.parametrize("item_type", ["movie", "show", "season", "episode", "person"])
+@pytest.mark.parametrize("item_type", ["movie", "show", "season", "episode"])
 def test_personal_list_item_type_endpoint(item_type: str) -> None:
     assert (
         build_endpoint(

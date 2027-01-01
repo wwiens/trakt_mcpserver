@@ -1,19 +1,13 @@
 """Markdown formatting for personal list metadata, contents and summaries."""
 
-from typing import TYPE_CHECKING
-
 from models.formatters.utils import format_pagination_header, format_title_year
+from models.sync.watchlist import SyncWatchlistSummary, TraktSyncWatchlistItem
 from models.types.pagination import PaginatedResponse
 from models.user.lists import (
     UserList,
     UserListCollection,
     UserListItem,
-    UserListItemsSummary,
 )
-
-if TYPE_CHECKING:
-    from models.sync.watchlist import TraktSyncWatchlistItem
-    from models.user.lists import UserListPersonRequestItem
 
 
 class UserListFormatters:
@@ -41,7 +35,7 @@ class UserListFormatters:
 
     @staticmethod
     def format_items(
-        summary: UserListItemsSummary,
+        summary: SyncWatchlistSummary,
         operation: str,
         item_type: UserListCollection,
         list_id: str,
@@ -64,9 +58,7 @@ class UserListFormatters:
         if operation == "added" and existing:
             lines.append(f"## Items Already in List ({existing})")
             lines.append("")
-        not_found: list[TraktSyncWatchlistItem] | list[UserListPersonRequestItem] = (
-            getattr(summary.not_found, item_type)
-        )
+        not_found: list[TraktSyncWatchlistItem] = getattr(summary.not_found, item_type)
         if not_found:
             lines.append(f"## Items Not Found ({len(not_found)})")
             lines.append("")
@@ -113,8 +105,6 @@ class UserListFormatters:
                 if item.show:
                     title = f"{item.show.title} - {title}"
                     year = item.show.year
-            elif item.type == "person" and item.person:
-                title, ids = item.person.name, item.person.ids
             trakt_id = ids.trakt if ids is not None else None
             lines.append(
                 f"- #{item.rank} **{format_title_year(title, year)}**"
