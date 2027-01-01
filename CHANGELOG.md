@@ -5,6 +5,15 @@ From v0.9.1 onward, entries are generated automatically by `python-semantic-rele
 
 <!-- version list -->
 
+## v0.12.2 (2027-01-01)
+
+### Bug Fixes
+
+- Report Trakt limits, private lists and invalid input clearly (#73)
+  ([#73](https://github.com/wwiens/trakt_mcpserver/pull/73),
+  [`f878f3d`](https://github.com/wwiens/trakt_mcpserver/commit/f878f3de79b57bd7978a9e2e0528523845ff5f9c))
+
+
 ## v0.12.1 (2027-01-01)
 
 ### Bug Fixes
