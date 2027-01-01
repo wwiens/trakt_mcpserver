@@ -13,6 +13,7 @@ from utils.version import package_version
 
 # Import all module registration functions
 from .auth import register_auth_resources, register_auth_tools
+from .base.argument_middleware import ArgumentCompatibilityMiddleware
 from .checkin import register_checkin_tools
 from .comments import register_comment_tools
 from .episodes import register_episode_tools
@@ -73,6 +74,7 @@ def create_server() -> FastMCP:
     version = package_version()
     logger.info("Starting trakt-mcp v%s", version)
     mcp = FastMCP(name="trakt-mcp", version=version, lifespan=_lifespan)
+    mcp.add_middleware(ArgumentCompatibilityMiddleware())
     for register in REGISTRATIONS:
         register(mcp)
     logger.info("All Trakt MCP modules registered successfully")
@@ -87,7 +89,8 @@ def run() -> None:
     """Console-script entry point (used by `[project.scripts]` and uvx)."""
     # Print to stderr to avoid polluting stdout (required for stdio transport)
     print("Starting Trakt MCP server...", file=sys.stderr)
-    mcp.run()
+    # The banner also makes FastMCP look for a newer version on PyPI.
+    mcp.run(show_banner=False)
 
 
 if __name__ == "__main__":
