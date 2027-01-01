@@ -186,25 +186,28 @@ class TestMCPCompliance:
             f"Resource '{resource_uri}' wrong mime type"
         )
 
-    def test_error_handling_compliance(self) -> None:
-        """Invoking a non-existent tool returns a structured error."""
-        result = subprocess.run(
-            [
-                "fastmcp",
-                "call",
-                SERVER_PATH,
-                "definitely_not_a_real_tool",
-            ],
-            capture_output=True,
-            text=True,
-            cwd=REPO_ROOT,
-            timeout=60,
-        )
-        assert result.returncode != 0, "Invalid tool should return error"
-        combined = result.stdout + result.stderr
-        assert "definitely_not_a_real_tool" in combined, (
-            f"Error output should name the unknown tool:\n{combined}"
-        )
+    @pytest.mark.asyncio
+    async def test_error_handling_compliance(self) -> None:
+        """The server answers a call to an unknown tool with an error result.
+
+        Sent through an MCP client because ``fastmcp call`` rejects unknown names
+        itself, without calling the server.
+        """
+        from fastmcp import Client
+        from mcp.types import TextContent
+
+        import server
+
+        async with Client(server.create_server()) as client:
+            result = await client.call_tool(
+                "definitely_not_a_real_tool", {}, raise_on_error=False
+            )
+
+        assert result.is_error, "Unknown tool should return an error result"
+        assert len(result.content) == 1
+        content = result.content[0]
+        assert isinstance(content, TextContent)
+        assert content.text == "Unknown tool: 'definitely_not_a_real_tool'"
 
 
 class TestToolAnnotationsAndTags:
