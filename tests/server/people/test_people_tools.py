@@ -5,7 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
@@ -280,4 +280,4 @@ async def test_fetch_person_lists_description_marks_deprecation() -> None:
     assert tool.description.startswith("DEPRECATED")
     assert "Trakt lists no longer support people" in tool.description
     assert "removed in a future release" in tool.description
-    assert set(tool.inputSchema["properties"]) == {"person_id", "list_type", "sort"}
+    assert set(tool.parameters["properties"]) == {"person_id", "list_type", "sort"}

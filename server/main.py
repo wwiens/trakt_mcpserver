@@ -6,13 +6,14 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from typing import Final
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 from client.pool import shutdown_clients
 from utils.version import package_version
 
 # Import all module registration functions
 from .auth import register_auth_resources, register_auth_tools
+from .base.argument_middleware import ArgumentCompatibilityMiddleware
 from .checkin import register_checkin_tools
 from .comments import register_comment_tools
 from .episodes import register_episode_tools
@@ -70,8 +71,10 @@ def create_server() -> FastMCP:
     Returns:
         Configured FastMCP server instance
     """
-    logger.info("Starting trakt-mcp v%s", package_version())
-    mcp = FastMCP(name="trakt-mcp", lifespan=_lifespan)
+    version = package_version()
+    logger.info("Starting trakt-mcp v%s", version)
+    mcp = FastMCP(name="trakt-mcp", version=version, lifespan=_lifespan)
+    mcp.add_middleware(ArgumentCompatibilityMiddleware())
     for register in REGISTRATIONS:
         register(mcp)
     logger.info("All Trakt MCP modules registered successfully")
@@ -86,7 +89,9 @@ def run() -> None:
     """Console-script entry point (used by `[project.scripts]` and uvx)."""
     # Print to stderr to avoid polluting stdout (required for stdio transport)
     print("Starting Trakt MCP server...", file=sys.stderr)
-    mcp.run()
+    # Without a transport, FastMCP takes it from FASTMCP_TRANSPORT or a .env file.
+    # The banner also makes FastMCP look for a newer version on PyPI.
+    mcp.run(transport="stdio", show_banner=False)
 
 
 if __name__ == "__main__":

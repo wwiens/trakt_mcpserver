@@ -85,3 +85,24 @@ jobs:
       # CVE-2026-3219 (pip): no upstream fix as of 2026-05-09. Revisit when
       # pip ships a release that addresses it.
       - run: pip-audit --ignore-vuln CVE-2026-3219
+
+  docker:
+    name: 🐳 Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f Dockerfile.stdio -t trakt:stdio .
+      - run: docker build -f Dockerfile -t trakt:sse .
+      - name: stdio image answers a client
+        run: |
+          request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          (echo "$request"; sleep 10) \
+            | docker run -i --rm -e TRAKT_CLIENT_ID=ci trakt:stdio \
+            | grep -m1 '"serverInfo"'
+      # mcp-proxy only starts listening once the server behind it has answered.
+      - name: SSE image answers a client
+        run: |
+          docker run -d --name sse -e TRAKT_CLIENT_ID=ci -p 8080:8080 trakt:sse
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors \
+            http://localhost:8080/status || { docker logs sse; exit 1; }

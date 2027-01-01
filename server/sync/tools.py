@@ -4,7 +4,8 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, ClassVar, Literal
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, field_validator
 
 from client.pool import get_client
@@ -914,6 +915,8 @@ def register_sync_tools(
             "Supports optional pagination with 'page' parameter. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(read_only_hint=True),
+        tags={"read", "auth_required"},
     )
     async def fetch_user_ratings_tool(
         rating_type: Annotated[
@@ -938,6 +941,8 @@ def register_sync_tools(
         description=(
             "Add new ratings for the authenticated user. Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=True),
+        tags={"write", "auth_required"},
     )
     async def add_user_ratings_tool(
         rating_type: Annotated[
@@ -959,6 +964,8 @@ def register_sync_tools(
         description=(
             "Remove ratings for the authenticated user. Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=True),
+        tags={"write", "auth_required"},
     )
     async def remove_user_ratings_tool(
         rating_type: Annotated[
@@ -982,6 +989,8 @@ def register_sync_tools(
             "Supports optional pagination with 'page' parameter and sorting options. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(read_only_hint=True),
+        tags={"read", "auth_required"},
     )
     async def fetch_user_watchlist_tool(
         watchlist_type: Annotated[
@@ -1016,6 +1025,8 @@ def register_sync_tools(
             "Supports optional notes (VIP only, 500 character limit). "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=False),
+        tags={"write", "auth_required"},
     )
     async def add_user_watchlist_tool(
         watchlist_type: Annotated[
@@ -1038,6 +1049,8 @@ def register_sync_tools(
             "Remove items from the authenticated user's watchlist. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=True),
+        tags={"write", "auth_required"},
     )
     async def remove_user_watchlist_tool(
         watchlist_type: Annotated[
@@ -1063,6 +1076,8 @@ def register_sync_tools(
             "Supports optional pagination with 'page' parameter. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(read_only_hint=True),
+        tags={"read", "auth_required"},
     )
     async def fetch_history_tool(
         history_type: Annotated[
@@ -1096,6 +1111,8 @@ def register_sync_tools(
             "'watched_at', which also accepts 'released' or 'unknown'. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=False),
+        tags={"write", "auth_required"},
     )
     async def add_to_history_tool(
         history_type: Annotated[
@@ -1116,6 +1133,8 @@ def register_sync_tools(
             "or episodes from your watched history. "
             "Requires OAuth authentication."
         ),
+        annotations=ToolAnnotations(destructive_hint=True),
+        tags={"write", "auth_required"},
     )
     async def remove_from_history_tool(
         history_type: Annotated[

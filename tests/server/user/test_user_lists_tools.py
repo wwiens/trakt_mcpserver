@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from fastmcp import FastMCP
+from fastmcp.exceptions import ValidationError as ToolInputError
 from pydantic import ValidationError
 
 from client.user.lists import UserListsClient
@@ -244,7 +244,7 @@ async def test_registration_and_parameter_descriptions() -> None:
     }
     for tool in tools:
         assert tool.description is not None and "OAuth" in tool.description
-        for parameter in tool.inputSchema.get("properties", {}).values():
+        for parameter in tool.parameters.get("properties", {}).values():
             assert parameter.get("description")
 
 
@@ -312,7 +312,7 @@ async def test_mcp_invalid_arguments(tool: str, arguments: dict[str, object]) ->
     mcp = FastMCP("test")
     register_user_list_tools(mcp)
     with patch("server.user.lists.UserListsClient") as factory:
-        with pytest.raises(ToolError):
+        with pytest.raises(ToolInputError):
             await mcp.call_tool(tool, arguments)
         factory.assert_not_called()
 
@@ -381,7 +381,7 @@ async def test_fetch_personal_list_items_invalid_arguments(
     mcp = FastMCP("test")
     register_user_list_tools(mcp)
     with patch("server.user.lists.UserListsClient") as factory:
-        with pytest.raises(ToolError):
+        with pytest.raises(ToolInputError):
             await mcp.call_tool("fetch_user_list_items", arguments)
         factory.assert_not_called()
 

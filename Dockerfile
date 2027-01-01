@@ -25,15 +25,18 @@ WORKDIR /app/trakt_mcpserver
 
 # Layer 1 — deps from pyproject.toml only (cache key is pyproject.toml)
 COPY pyproject.toml ./
-RUN python3 -c "import tomllib; \
+# The base image's `python3` is mcp-proxy's own venv, whose mcp version differs
+# from ours, so the server gets a separate one.
+RUN /usr/bin/python3 -m venv /opt/trakt-mcp
+RUN /opt/trakt-mcp/bin/python -c "import tomllib; \
 print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" \
       > /tmp/requirements.txt \
-    && pip3 install --no-cache-dir --break-system-packages -r /tmp/requirements.txt \
+    && /opt/trakt-mcp/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt
 
 # Layer 2 — source + project metadata install (deps already satisfied)
 COPY . .
-RUN pip3 install --no-cache-dir --break-system-packages --no-deps .
+RUN /opt/trakt-mcp/bin/pip install --no-cache-dir --no-deps .
 
 # Back to root workdir
 WORKDIR /app
@@ -64,4 +67,4 @@ USER appuser
 # --pass-environment forwards TRAKT_* vars to the child process
 # `--` separates proxy args from child args
 ENTRYPOINT ["mcp-proxy"]
-CMD ["--host", "0.0.0.0", "--port", "8080", "--pass-environment", "--", "python3", "/app/trakt_mcpserver/server.py"]
+CMD ["--host", "0.0.0.0", "--port", "8080", "--pass-environment", "--", "/opt/trakt-mcp/bin/python", "/app/trakt_mcpserver/server.py"]

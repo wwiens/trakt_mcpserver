@@ -2,7 +2,8 @@
 
 from typing import Annotated, ClassVar
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, StringConstraints
 
 from client.pool import get_client
@@ -272,16 +273,23 @@ async def remove_user_list_items(
 
 def register_user_list_tools(mcp: FastMCP) -> None:
     """Register OAuth-only personal list management tools in the user domain."""
-    for handler in (
-        fetch_user_lists,
-        create_user_list,
-        update_user_list,
-        delete_user_list,
-        add_user_list_items,
-        remove_user_list_items,
-        fetch_user_list_items,
+    read = ToolAnnotations(read_only_hint=True)
+    additive = ToolAnnotations(destructive_hint=False)
+    destructive = ToolAnnotations(destructive_hint=True)
+    for handler, annotations in (
+        (fetch_user_lists, read),
+        (create_user_list, additive),
+        (update_user_list, destructive),
+        (delete_user_list, destructive),
+        (add_user_list_items, additive),
+        (remove_user_list_items, destructive),
+        (fetch_user_list_items, read),
     ):
         wrapped = ToolErrors.with_error_handling(
             operation=f"{handler.__name__}_tool", tool=handler.__name__
         )(handler)
-        mcp.tool(name=handler.__name__)(wrapped)
+        mcp.tool(
+            name=handler.__name__,
+            annotations=annotations,
+            tags={"read" if annotations is read else "write", "auth_required"},
+        )(wrapped)
