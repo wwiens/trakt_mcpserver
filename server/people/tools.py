@@ -257,9 +257,9 @@ def register_people_tools(
     @mcp.tool(
         name="fetch_person_lists",
         description=(
-            "Get lists containing a specific person from Trakt. "
-            "Returns personal or official lists sorted by "
-            "popularity, likes, or other criteria."
+            "DEPRECATED: do not use. Always returns no lists, because "
+            "Trakt lists no longer support people. "
+            "Will be removed in a future release."
         ),
     )
     async def fetch_person_lists_tool(

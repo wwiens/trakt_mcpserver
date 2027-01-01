@@ -2,9 +2,10 @@ import asyncio
 import sys
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from mcp.server.fastmcp import FastMCP
 
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
@@ -13,6 +14,7 @@ from server.people.tools import (
     fetch_person_movies,
     fetch_person_shows,
     fetch_person_summary,
+    register_people_tools,
 )
 
 
@@ -246,3 +248,36 @@ async def test_fetch_person_lists():
         mock_lists.get_person_lists.assert_called_once_with(
             "bryan-cranston", list_type="all", sort="popular"
         )
+
+
+@pytest.mark.asyncio
+async def test_fetch_person_lists_empty_explains_deprecation() -> None:
+    with (
+        patch("server.people.tools.PersonListsClient") as mock_lists_class,
+        patch("server.people.tools.PersonSummaryClient") as mock_summary_class,
+    ):
+        mock_lists_class.return_value.get_person_lists = AsyncMock(return_value=[])
+        mock_summary_class.return_value.get_person = AsyncMock(
+            return_value={"name": "Bryan Cranston", "ids": {"trakt": 142}}
+        )
+
+        result = await fetch_person_lists(person_id="bryan-cranston")
+
+    assert "# Lists Containing Bryan Cranston" in result
+    assert "Trakt lists no longer support people" in result
+    assert "deprecated" in result
+
+
+@pytest.mark.asyncio
+async def test_fetch_person_lists_description_marks_deprecation() -> None:
+    mcp = FastMCP("test")
+    register_people_tools(mcp)
+
+    tools = {tool.name: tool for tool in await mcp.list_tools()}
+    tool = tools["fetch_person_lists"]
+
+    assert tool.description is not None
+    assert tool.description.startswith("DEPRECATED")
+    assert "Trakt lists no longer support people" in tool.description
+    assert "removed in a future release" in tool.description
+    assert set(tool.inputSchema["properties"]) == {"person_id", "list_type", "sort"}
