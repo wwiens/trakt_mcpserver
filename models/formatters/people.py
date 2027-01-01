@@ -287,8 +287,16 @@ class PeopleFormatters:
             person_name: The person's name
 
         Returns:
-            Formatted markdown text with lists
+            Formatted markdown text with lists, or an explanation when empty
         """
+        if not lists:
+            return (
+                f"# Lists Containing {person_name}\n\n"
+                "Trakt lists no longer support people, so Trakt returns no lists "
+                "for any person. This tool is deprecated and will be removed in a "
+                "future release."
+            )
+
         return format_list_items(
             lists,
             context=person_name,
