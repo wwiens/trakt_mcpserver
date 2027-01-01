@@ -4,7 +4,7 @@ import contextlib
 import logging
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Final
 
 import httpx
 
@@ -25,6 +25,23 @@ from .error_types import (
 )
 
 logger = logging.getLogger("trakt_mcp.error_handler")
+
+# Plain-text 403 body Trakt sends for a list the caller may not see.
+_PRIVATE_LIST_BODY: Final[str] = "list is private or does not exist"
+
+# Known `error` codes in a 420 body, and the limit each one names.
+_ACCOUNT_LIMITS: Final[dict[str, str]] = {
+    "list_limit_reached": "the maximum number of personal lists",
+    "followed_people_limit_reached": "the maximum number of followed people",
+}
+
+
+def _account_limit_description(response_text: str) -> str:
+    """Name the limit a 420 body identifies; Trakt may also send no body."""
+    for code, description in _ACCOUNT_LIMITS.items():
+        if f'"{code}"' in response_text:
+            return description
+    return "a limit on this account"
 
 
 class TraktAPIErrorHandler:
@@ -100,6 +117,7 @@ class TraktAPIErrorHandler:
             403: cls.handle_forbidden,
             404: cls.handle_not_found,
             409: cls.handle_conflict,
+            420: cls.handle_account_limit,
             422: cls.handle_validation_error,
             429: cls.handle_rate_limit,
             500: cls.handle_server_error,
@@ -154,8 +172,14 @@ class TraktAPIErrorHandler:
     @classmethod
     def handle_forbidden(cls, **context: Any) -> InvalidRequestError:
         """Handle 403 Forbidden errors."""
+        response_text = context.get("response_text") or ""
+        message = (
+            "This list is private or does not exist."
+            if _PRIVATE_LIST_BODY in response_text.lower()
+            else "Forbidden. Invalid API key or unapproved application."
+        )
         return InvalidRequestError(
-            "Forbidden. Invalid API key or unapproved application.",
+            message,
             data={
                 "http_status": 403,
                 "endpoint": context.get("endpoint"),
@@ -191,6 +215,29 @@ class TraktAPIErrorHandler:
                 "resource_id": context.get("resource_id"),
                 "correlation_id": context.get("correlation_id"),
                 "details": context.get("response_text"),
+            },
+        )
+
+    @classmethod
+    def handle_account_limit(cls, **context: Any) -> InvalidRequestError:
+        """Handle 420 Account Limit Exceeded errors.
+
+        Unlike a 429, this does not clear with time, so the message says what
+        will help instead of suggesting a retry.
+        """
+        response_text = context.get("response_text") or ""
+        limit = _account_limit_description(response_text)
+        return InvalidRequestError(
+            f"Trakt account limit reached: you have hit {limit}. "
+            + "Remove something to make room; Trakt VIP raises most limits.",
+            data={
+                "error_type": "account_limit",
+                "http_status": 420,
+                "endpoint": context.get("endpoint"),
+                "resource_type": context.get("resource_type"),
+                "resource_id": context.get("resource_id"),
+                "correlation_id": context.get("correlation_id"),
+                "details": response_text,
             },
         )
 

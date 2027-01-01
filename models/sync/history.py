@@ -126,7 +126,10 @@ class HistoryQueryParams(BaseModel):
     def _validate_iso8601(cls, v: str | None) -> str | None:
         """Validate ISO 8601 date format."""
         if v is not None:
-            datetime.fromisoformat(v.replace("Z", "+00:00"))
+            try:
+                datetime.fromisoformat(v.replace("Z", "+00:00"))
+            except ValueError as e:
+                raise ValueError("must be a valid ISO 8601 date or datetime") from e
         return v
 
     @model_validator(mode="after")
